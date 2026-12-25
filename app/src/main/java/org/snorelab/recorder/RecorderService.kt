@@ -6,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
@@ -36,7 +35,7 @@ import kotlin.math.sqrt
 /**
  * Foreground service that records the microphone for as long as it runs.
  *
- * Output per recording, in <external files>/nights/<yyyy-MM-dd_HHmmss>/ :
+ * Output per recording, in <root>/<yyyy-MM-dd_HHmmss>/ (see [Storage] for the root):
  *   seg_001.ogg ...  audio segments (Opus 16 kbps; AAC .m4a fallback)
  *   levels.csv       one row per second: unix_ms, rms_dbfs, peak_dbfs
  *   events.log       start/pause/resume/stop/errors
@@ -72,11 +71,6 @@ class RecorderService : Service() {
             State.RECORDING -> recordedMsBefore + (System.currentTimeMillis() - resumedAt)
             State.PAUSED -> recordedMsBefore
             State.IDLE -> 0L
-        }
-
-        fun nightsDir(ctx: Context): File {
-            val base = ctx.getExternalFilesDir(null) ?: ctx.filesDir
-            return File(base, "nights").also { it.mkdirs() }
         }
     }
 
@@ -128,12 +122,13 @@ class RecorderService : Service() {
             return
         }
         val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
-        val dir = File(nightsDir(this), stamp)
+        val (root, sharedFailed) = Storage.recordingRoot(this)
+        val dir = File(root, stamp)
         dir.mkdirs()
         sessionName = stamp
         segmentIndex = 0
         lastDbfs = -120.0
-        lastMessage = null
+        lastMessage = if (sharedFailed) "${Storage.SHARED_LABEL} is not writable; saving in the app folder." else null
         recordedMsBefore = 0L
         resumedAt = System.currentTimeMillis()
         stopRequested = false

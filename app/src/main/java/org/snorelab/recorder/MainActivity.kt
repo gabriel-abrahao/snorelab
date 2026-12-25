@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,7 +29,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var detail: TextView
     private lateinit var hint: TextView
-    private lateinit var sessions: TextView
+    private lateinit var sessions: LinearLayout
+    private lateinit var shared: CheckBox
+    private var listed = ""
     private lateinit var btnStart: Button
     private lateinit var btnPause: Button
     private lateinit var btnStop: Button
@@ -72,8 +75,16 @@ class MainActivity : Activity() {
         btnStop = button("Stop") { clickStop() }.also { root.addView(it) }
         btnBattery = button("Allow unrestricted battery use") { clickBattery() }.also { root.addView(it) }
         hint = text(14f).also { root.addView(it) }
-        root.addView(text(16f, true).apply { this.text = "Recordings" })
-        sessions = text(14f).also { root.addView(it) }
+        shared = CheckBox(this).apply {
+            text = "Save new recordings in ${Storage.SHARED_LABEL} (easy to copy, but other apps can read them)"
+            isChecked = Storage.useShared(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                Storage.setUseShared(this@MainActivity, on)
+                refresh()
+            }
+        }.also { root.addView(it) }
+        root.addView(text(16f, true).apply { this.text = "Recordings (tap to play or export)" })
+        sessions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { root.addView(it) }
 
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
@@ -191,21 +202,32 @@ class MainActivity : Activity() {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             notes.add("Notifications are off: the recording still runs, but you will not see the Pause/Stop notification.")
         }
-        if (idle) notes.add("Files: Android/data/$packageName/files/nights (visible over USB).")
+        shared.isEnabled = idle
         hint.text = notes.joinToString("\n")
 
-        if (tick++ % 5 == 0) sessions.text = describeSessions()
+        if (tick++ % 5 == 0) listSessions()
     }
 
-    private fun describeSessions(): String {
-        val dirs = RecorderService.nightsDir(this).listFiles { f -> f.isDirectory }
-            ?.sortedByDescending { it.name }?.take(15) ?: emptyList()
-        if (dirs.isEmpty()) return "None yet."
-        return dirs.joinToString("\n") { d ->
+    private fun listSessions() {
+        val rows = Storage.nights(this).take(15).map { d ->
             val files = d.listFiles() ?: emptyArray()
             val segs = files.count { it.name.startsWith("seg_") }
             val mb = files.sumOf { it.length() } / (1024.0 * 1024.0)
-            String.format(Locale.US, "%s  |  %d segments  |  %.1f MB", d.name, segs, mb)
+            val where = if (Storage.isShared(d)) "Download" else "app folder"
+            Pair(d, String.format(Locale.US, "%s  |  %d segments  |  %.1f MB  |  %s", d.name, segs, mb, where))
+        }
+        // Rebuild only on change, so a rebuild does not swallow a tap.
+        val key = rows.joinToString("\n") { it.second }
+        if (key == listed && sessions.childCount > 0) return
+        listed = key
+        sessions.removeAllViews()
+        if (rows.isEmpty()) sessions.addView(text(14f).apply { this.text = "None yet." })
+        for ((dir, label) in rows) {
+            sessions.addView(button(label) {
+                startActivity(
+                    Intent(this, NightActivity::class.java).putExtra(NightActivity.EXTRA_PATH, dir.absolutePath)
+                )
+            }.apply { isAllCaps = false })
         }
     }
 }

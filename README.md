@@ -14,8 +14,12 @@ training later (desktop lab to come).
   later discarded.
 
 ## Where the files are
-`Android/data/org.snorelab.recorder/files/nights/<yyyy-MM-dd_HHmmss>/` (connect the phone by USB,
-file transfer mode, and browse to it from Windows):
+By default `Android/data/org.snorelab.recorder/files/nights/<yyyy-MM-dd_HHmmss>/`, which most phone
+file managers hide. Tick **Save new recordings in Download/SnoreLab** to use a folder you can browse;
+other apps with storage access can then read the audio. Existing recordings are not moved.
+
+Tap a recording in the app to play its segments, or to export the whole night as a zip (**Share** or
+**Save to**).
 
 | file | content |
 |---|---|
@@ -24,7 +28,7 @@ file transfer mode, and browse to it from Windows):
 | `events.log` | `unix_ms,event` (start, pause, resume, stop, errors) |
 | `session.json` | device, audio source, bitrate, segment length |
 
-Uninstalling the app deletes these files, so copy nights to the computer first.
+Uninstalling the app deletes the files in the app folder (not those in Download), so export nights first.
 
 ## Getting the APK
 Every push builds the APK on GitHub Actions and refreshes a rolling release. On the phone, open
