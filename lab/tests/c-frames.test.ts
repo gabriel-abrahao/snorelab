@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { droppedPrefix, fromLevelRows, frameStartMs, gateStats, lossIn, maskRanges } from '../src/dsp/frames'
 import { DEFAULT_GATE, runGate } from '../src/dsp/gate'
+import { runGateFast } from '../src/dsp/gatefast'
 
 const rows = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: 1_000_000 + (i + 1) * 1000, rms: f(i), peak: 0 }))
 describe('frames and stats', () => {
@@ -27,9 +28,9 @@ describe('frames and stats', () => {
   it('re-runs the gate on 8 hours quickly', () => {
     const n = 8 * 3600 * 10, lv = new Int16Array(n)
     for (let i = 0; i < n; i++) lv[i] = -700 + ((i * 7919) % 40) + (i % 900 < 40 ? 300 : 0)
-    runGate(lv, DEFAULT_GATE)
+    runGateFast(lv, DEFAULT_GATE)
     const t0 = performance.now()
-    for (let k = 0; k < 5; k++) { const r = runGate(lv, { ...DEFAULT_GATE, thresholdDb: 6 + k }); gateStats(r.keep); maskRanges({ levels: lv, segs: [{ startMs: 0, from: 0, n }], approx: false }, r.keep, 0) }
+    for (let k = 0; k < 5; k++) { const r = runGateFast(lv, { ...DEFAULT_GATE, thresholdDb: 6 + k }); gateStats(r.keep); maskRanges({ levels: lv, segs: [{ startMs: 0, from: 0, n }], approx: false }, r.keep, 0) }
     const per = (performance.now() - t0) / 5
     console.log('8 h gate+stats ms', per.toFixed(1))
     expect(per).toBeLessThan(200)
