@@ -6,3 +6,6 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+node_modules/
+lab/dist/
+app/src/main/assets/lab/
