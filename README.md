@@ -7,7 +7,8 @@ look for breathing pauses and tune silence removal. Audio never leaves your devi
 Not a medical device: the screening view gives hints from sound only, not a diagnosis.
 
 ## Lab
-`cd lab && npm ci && npm run dev`, or press **Open lab** in the Android app. See `docs/PLAN.md`.
+Open it at https://gabriel-abrahao.github.io/snorelab/ (Chrome or Edge; it can be installed from there).
+For development: `cd lab && npm ci && npm run dev`, or press **Open lab** in the Android app. See `docs/PLAN.md`.
 The sound model is Google's YAMNet (Apache-2.0), converted with `tools/model/convert_yamnet.py`.
 
 ## What the recorder does

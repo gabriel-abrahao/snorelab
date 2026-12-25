@@ -58,6 +58,10 @@ jobs:
           name: snorelab-lab
           path: lab/dist
 
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: lab/dist
+
       # Rolling pre-release so the phone can download the newest APK without a GitHub login:
       # https://github.com/<owner>/<repo>/releases/download/latest/snorelab.apk
       - name: Publish rolling "latest" release
@@ -72,3 +76,19 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Latest build" \
             --notes "Build ${{ github.run_number }} from ${{ github.ref_name }} @ ${GITHUB_SHA::7}"
+
+  # The lab as an installable website. It holds only the app; recordings stay in each browser.
+  pages:
+    needs: build
+    if: ${{ !contains(github.event.head_commit.message, '[no release]') }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

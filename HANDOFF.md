@@ -41,7 +41,8 @@ Vite + TypeScript + Preact, static, no server. Views: Library, Night (spectrogra
 - Sync: WebRTC, no server, QR or pasted text. Deleting a night is local to a device on purpose (clearing the phone must never delete the PC copy).
 - First real recording (Pixel 8, 14.5 min): Opus works, source VOICE_RECOGNITION, real rate 22 kbps (about 80 MB per 8 h). Never commit recordings: the repo is public.
 - Not verified on a device: WebView lab, QR pairing over real Wi-Fi, a gated recording, a whole night with the screen off.
-- Not done: encryption at rest, device registry, UMAP, Pages hosting.
+- PC version: https://gabriel-abrahao.github.io/snorelab/ , deployed by the `pages` job in `build.yml` on every push without `[no release]`.
+- Not done: encryption at rest, device registry, UMAP.
 
 ## Remote Control / PC folder (unresolved)
 The user's Windows PC (LT1238, Claude app 18.35363.2) lists a folder `snorelab-project` in Remote Control. In two cloud sessions `list_computer_folders` returned it under `cannot_be_used` / `not_available` with no reason (same for their other folders). Remote Control was toggled on after the first session was created; a session created later also did not work. Cause unknown; do not guess. In a new session: call `list_computer_folders` once; if the folder is under `folders` and online, call `request_computer_folder` (the user approves on the PC) and use it for `adb install`, `adb logcat` and pulling recordings; otherwise continue in the cloud. The user wants cloud-first sessions, not sessions running on the PC.
