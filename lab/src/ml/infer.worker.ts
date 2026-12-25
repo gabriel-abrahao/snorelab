@@ -56,8 +56,8 @@ async function init(m: Extract<InMsg, { type: 'init' }>): Promise<OutMsg> {
       if (dS < 0.02 && dE < 0.02) { session = gpu; return { type: 'ready', backend: 'webgpu', note: `check ok (score diff ${dS.toExponential(1)})` } }
       await gpu.release()
       note = `WebGPU output differs from the reference (score diff ${dS.toFixed(3)}), using wasm`
-    } catch (e) { note = `WebGPU unavailable (${(e as Error).message}), using wasm` }
-  } else if (m.backend !== 'wasm') note = 'No WebGPU in this browser, using wasm'
+    } catch (e) { console.info("WebGPU unavailable", e); note = "No usable graphics acceleration, so this ran on the processor" }
+  } else if (m.backend !== 'wasm') note = 'No graphics acceleration in this browser, so this ran on the processor'
   session = await make(bytes, 'wasm')
   return { type: 'ready', backend: 'wasm', note }
 }

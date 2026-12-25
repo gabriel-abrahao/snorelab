@@ -77,7 +77,7 @@ export function BarChart({ title, unit, data, onPick }: { title: string; unit: s
   return (
     <figure style={{ margin: 0 }}>
       <figcaption style={{ fontWeight: 600, marginBottom: 4 }}>{title}</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}. ${summary}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}. ${summary}`} style={{ width: '100%', maxWidth: '640px', height: 'auto', display: 'block' }}>
         <title>{title}</title>
         {[0, 0.5, 1].map(f => (
           <g key={f}>

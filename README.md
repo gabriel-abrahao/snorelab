@@ -1,8 +1,14 @@
 # SnoreLab
 
-Open-source snoring monitor. This first milestone is **only the Android night recorder**: it
-records the whole night, compressed, so the audio can be analysed, tagged and used for model
-training later (desktop lab to come).
+Open-source snoring monitor in two parts: an **Android night recorder**, and a **lab** that runs in
+the browser (PC) or inside the Android app, to listen, view spectrograms, tag, train a sound model,
+look for breathing pauses and tune silence removal. Audio never leaves your devices.
+
+Not a medical device: the screening view gives hints from sound only, not a diagnosis.
+
+## Lab
+`cd lab && npm ci && npm run dev`, or press **Open lab** in the Android app. See `docs/PLAN.md`.
+The sound model is Google's YAMNet (Apache-2.0), converted with `tools/model/convert_yamnet.py`.
 
 ## What the recorder does
 - Foreground service with a persistent notification (**Pause/Resume** and **Stop** buttons), so it
@@ -26,6 +32,7 @@ Tap a recording in the app to play its segments, or to export the whole night as
 | `seg_001.ogg`, ... | audio segments (Opus) |
 | `levels.csv` | `unix_ms,rms_dbfs,peak_dbfs`, one row per second |
 | `events.log` | `unix_ms,event` (start, pause, resume, stop, errors) |
+| `index.csv` | `file,offset_samples,unix_ms`, start of every continuous run of audio |
 | `session.json` | device, audio source, bitrate, segment length |
 
 Uninstalling the app deletes the files in the app folder (not those in Download), so export nights first.

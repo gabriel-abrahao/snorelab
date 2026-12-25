@@ -92,7 +92,7 @@ export function Workbench(p: WbProps) {
   const [tick, setTick] = useState(0)
   const redraw = () => setTick((n) => n + 1)
 
-  const ML = W < 520 ? 38 : 56
+  const ML = W < 520 ? 38 : 92
   const specH = p.display.height || (W < 520 ? 230 : clamp(Math.round(innerHeight * 0.42), 260, 460))
   const plotH = specH - AXIS_H
   const lanes = p.noLanes ? [] : p.classes.filter((c) => !p.layers.hidden.includes(c.id))
@@ -245,7 +245,7 @@ export function Workbench(p: WbProps) {
       if (p.layers.scores === 'heat') {
         for (let x = 0; x < px.length; x++) if (px[x] >= 0) { g.globalAlpha = 0.12 + 0.88 * px[x]; g.fillRect(ML + x, y0, 1, rowH - 1) }
         g.globalAlpha = 1
-        g.fillStyle = s.color; g.font = css; g.textAlign = 'right'; g.fillText(s.name.slice(0, W < 520 ? 4 : 9), ML - 3, y0 + 8)
+        g.fillStyle = s.color; g.font = css; g.textAlign = 'right'; g.fillText(s.name.slice(0, W < 520 ? 4 : 14), ML - 3, y0 + 8)
         if (s.thr != null) for (let x = 0; x < px.length; x++) if (px[x] >= s.thr) { g.fillStyle = '#fff'; g.fillRect(ML + x, y0 + rowH - 2, 1, 1) }
       } else {
         g.globalAlpha = 0.9; g.lineWidth = 1.5; g.beginPath()
@@ -261,7 +261,7 @@ export function Workbench(p: WbProps) {
     })
     if (p.layers.scores === 'lines') {
       g.font = '10px system-ui'; g.textAlign = 'right'; g.fillStyle = '#c4ccd8'
-      sc.series.forEach((s, i) => { g.fillStyle = s.color; g.fillText(s.name.slice(0, W < 520 ? 4 : 9), ML - 3, 12 + i * 11) })
+      sc.series.forEach((s, i) => { g.fillStyle = s.color; g.fillText(s.name.slice(0, W < 520 ? 4 : 14), ML - 3, 12 + i * 11) })
     }
     g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 0, W, 1)
   }, [W, scoreH, p.scores, p.layers.scores, p.view])
@@ -279,7 +279,7 @@ export function Workbench(p: WbProps) {
     const fg = getComputedStyle(cv).getPropertyValue('--fg'), muted = getComputedStyle(cv).getPropertyValue('--muted')
     lanes.forEach((c, i) => {
       g.fillStyle = c.color; g.fillRect(2, laneY(i) + 3, 4, LANE_H - 6)
-      g.fillStyle = muted; g.font = '10.5px system-ui'; g.textAlign = 'left'; g.fillText(c.name.slice(0, W < 520 ? 4 : 8), 9, laneY(i) + 12)
+      g.fillStyle = muted; g.font = '10.5px system-ui'; g.textAlign = 'left'; g.fillText(c.name.slice(0, W < 520 ? 4 : 14), 9, laneY(i) + 12)
     })
     const op = q.layers.opacity
     for (const l0 of vis) {

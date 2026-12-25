@@ -66,7 +66,7 @@ button.chip { cursor: pointer; min-height: var(--tap); }
 .table th { color: var(--muted); font-weight: 600; font-size: .85rem; }
 .table-wrap { overflow-x: auto; max-width: 100%; }
 .progress { width: 100%; height: 8px; accent-color: var(--accent); }
-input[type='text'], input[type='number'], select, textarea { min-height: var(--tap); padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--fg); font: inherit; min-width: 0; max-width: 100%; }
+input[type='text'], input:not([type]), input[type='number'], select, textarea { min-height: var(--tap); padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--fg); font: inherit; min-width: 0; max-width: 100%; }
 input[type='color'] { width: var(--tap); height: var(--tap); padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
 input[type='range'] { accent-color: var(--accent); min-height: var(--tap); width: 100%; }
 input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent); }

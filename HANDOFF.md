@@ -18,7 +18,7 @@ Open-source, browser-runnable snoring monitor. Android phone records the night; 
 - Opus mono 16 kHz, 8 h night: 12 kbps 43 MB, **16 kbps 58 MB**, 24 kbps 86 MB; raw PCM ~920 MB. Gated (20-60% kept) 12-35 MB/night. 3 nights on phone ~175 MB; desktop ~21 GB/year continuous at 16 kbps (or ~2 GB + ~4-5 GB with "full for last 30 nights, then compacted").
 - YAMNet (~70M MACs per 0.96 s window; 3.7 MB int8, ~15 MB fp32): phone CPU/WASM ~20-50 ms/window; laptop iGPU WebGPU ~3-8 ms (batched ~1 ms); a night is ~0.5-3 min on the desktop. Head training on cached embeddings: seconds to ~30 s. Full backbone fine-tune: ~0.5-2 min/epoch WebGPU, ~3-4 min/epoch WASM; not on the phone.
 
-## What exists (repo gabriel-abrahao/snorelab, branch `claude/snoring-monitor-app-design-47a7nq`; develop/push only there; no PR unless asked)
+## What exists (repo gabriel-abrahao/snorelab, first built on `claude/snoring-monitor-app-design-47a7nq`, continued on `claude/wizardly-cori-uwlhnd`; use the branch your session names; no PR unless asked)
 Minimal Android recorder in `app/` (applicationId `org.snorelab.recorder`, minSdk 30, targetSdk 35, Kotlin, no Compose, AGP 8.7.3, Kotlin 2.0.21, Gradle 8.9 wrapper):
 - `RecorderService`: microphone foreground service, PARTIAL_WAKE_LOCK (14 h cap), `AudioRecord` source UNPROCESSED (fallback VOICE_RECOGNITION), 16 kHz mono, 100 ms reads; stops itself under 200 MB free; persistent notification with chronometer and **Pause/Resume + Stop** actions; pause closes the segment cleanly.
 - `SegmentWriter`: MediaCodec Opus 16 kbps → MediaMuxer OGG, 15-minute segments (`seg_001.ogg`...); falls back to AAC-LC 24 kbps `.m4a` if Opus/Ogg is unavailable (logged in `events.log`).
@@ -31,6 +31,17 @@ Minimal Android recorder in `app/` (applicationId `org.snorelab.recorder`, minSd
 
 ## NOT verified on a real phone yet
 Opus/Ogg muxing on the user's device, whether UNPROCESSED is used, notification buttons, overnight survival under Samsung/other battery managers, and `Android/data` visibility over USB. Plan: short screen-off test, then a full night; morning check of `events.log` (`mic_on source=UNPROCESSED`, no `opus_unavailable`/`error`, last line `stop`) and play a segment. Fix the recorder based on what the user reports.
+
+## Lab (`lab/`, added in the second session; plan and contracts in `docs/PLAN.md`)
+Vite + TypeScript + Preact, static, no server. Views: Library, Night (spectrogram workbench + tagging), Silence lab, Train, Screening, Trends, Sync.
+- `cd lab && npm ci && npm test && npm run build`. CI copies `lab/dist` into `app/src/main/assets/lab`; the app's **Open lab** button shows it in a WebView with a bridge to the recordings (`/native/...`, `SnoreLabNative`).
+- `[no release]` in a commit message builds in CI without replacing the public `latest` APK.
+- Silence gate: `lab/src/dsp/gate.ts` is the definition; `gatefast.ts` and `SilenceGate.kt` must match `shared/gate-vectors.json`. Phone option is OFF by default; the user copies values by hand from the Silence lab.
+- YAMNet converted by `tools/model/convert_yamnet.py` (front end inside the graph, matches TensorFlow to 1e-5). Bedroom audio is quiet: windows get gain to -25 dBFS (max +40 dB) before inference.
+- Sync: WebRTC, no server, QR or pasted text. Deleting a night is local to a device on purpose (clearing the phone must never delete the PC copy).
+- First real recording (Pixel 8, 14.5 min): Opus works, source VOICE_RECOGNITION, real rate 22 kbps (about 80 MB per 8 h). Never commit recordings: the repo is public.
+- Not verified on a device: WebView lab, QR pairing over real Wi-Fi, a gated recording, a whole night with the screen off.
+- Not done: encryption at rest, device registry, UMAP, Pages hosting.
 
 ## Remote Control / PC folder (unresolved)
 The user's Windows PC (LT1238, Claude app 18.35363.2) lists a folder `snorelab-project` in Remote Control. In two cloud sessions `list_computer_folders` returned it under `cannot_be_used` / `not_available` with no reason (same for their other folders). Remote Control was toggled on after the first session was created; a session created later also did not work. Cause unknown; do not guess. In a new session: call `list_computer_folders` once; if the folder is under `folders` and online, call `request_computer_folder` (the user approves on the PC) and use it for `adb install`, `adb logcat` and pulling recordings; otherwise continue in the cloud. The user wants cloud-first sessions, not sessions running on the PC.
