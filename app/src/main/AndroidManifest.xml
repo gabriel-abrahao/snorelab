@@ -7,10 +7,20 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- The lab WebView needs INTERNET for WebRTC sync. LabRequests blocks every http(s) request that is not to its own asset origin. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Camera is only used to scan a pairing QR code in the lab. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="true" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
 
     <application
         android:allowBackup="false"
@@ -31,6 +41,16 @@
         <activity
             android:name=".NightActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".GateActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".LabActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection"
+            android:windowSoftInputMode="adjustResize" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

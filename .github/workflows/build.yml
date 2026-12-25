@@ -20,10 +20,30 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lab/package-lock.json
+
+      - name: Test and build the lab
+        working-directory: lab
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      # The app shows the same web build in a WebView.
+      - name: Bundle the lab into the app
+        run: |
+          mkdir -p app/src/main/assets
+          rm -rf app/src/main/assets/lab
+          cp -r lab/dist app/src/main/assets/lab
+
+      - name: Test and build the release APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
       - name: Name the APK
         run: cp app/build/outputs/apk/release/app-release.apk snorelab.apk
@@ -33,9 +53,16 @@ jobs:
           name: snorelab-apk
           path: snorelab.apk
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snorelab-lab
+          path: lab/dist
+
       # Rolling pre-release so the phone can download the newest APK without a GitHub login:
       # https://github.com/<owner>/<repo>/releases/download/latest/snorelab.apk
       - name: Publish rolling "latest" release
+        # Put [no release] in a commit message to only test a work in progress.
+        if: ${{ !contains(github.event.head_commit.message, '[no release]') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

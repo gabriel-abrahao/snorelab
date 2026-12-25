@@ -19,6 +19,7 @@ import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -78,6 +79,12 @@ class NightActivity : Activity() {
         btnShare = button("Share as zip") { share() }.also { root.addView(it) }
         btnSave = button("Save zip to\u2026") { pickDestination() }.also { root.addView(it) }
         status = TextView(this).apply { textSize = 14f }.also { root.addView(it) }
+        if (wasGated()) {
+            root.addView(TextView(this).apply {
+                textSize = 14f
+                text = "Silent stretches were cut from this recording. index.csv lists where each piece of audio belongs in time."
+            })
+        }
         position = TextView(this).apply { textSize = 16f; text = "Tap a segment to play it." }
             .also { root.addView(it) }
         seek = SeekBar(this).also { root.addView(it) }
@@ -110,6 +117,10 @@ class NightActivity : Activity() {
             insets
         }
     }
+
+    private fun wasGated(): Boolean = runCatching {
+        JSONObject(File(night, "session.json").readText()).optJSONObject("gate") != null
+    }.getOrDefault(false)
 
     override fun onResume() {
         super.onResume()

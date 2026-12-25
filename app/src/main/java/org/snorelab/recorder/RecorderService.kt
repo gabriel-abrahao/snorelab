@@ -39,7 +39,8 @@ import kotlin.math.sqrt
  *   seg_001.ogg ...  audio segments (Opus 16 kbps; AAC .m4a fallback)
  *   levels.csv       one row per second: unix_ms, rms_dbfs, peak_dbfs
  *   events.log       start/pause/resume/stop/errors
- *   session.json     device + settings used
+ *   session.json     device + settings used (including the silence gate, or null)
+ *   index.csv        file,offset_samples,unix_ms at the start of every contiguous run of audio
  */
 class RecorderService : Service() {
 
@@ -86,6 +87,14 @@ class RecorderService : Service() {
     private var segNo = 0
     private var useOpus = true
     private var sourceName = ""
+    private var indexWriter: BufferedWriter? = null
+    private var gateParams: GateParams? = null // read once when the recording starts
+
+    // Current microphone session (recording thread only).
+    private var writer: SegmentWriter? = null
+    private var samplesInSeg = 0L
+    private var nextSample = 0L // sample (since mic start) that would continue the current run
+    private var micStartMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -234,11 +243,26 @@ class RecorderService : Service() {
             levelsWriter = BufferedWriter(FileWriter(File(dir, "levels.csv")))
             eventsWriter = BufferedWriter(FileWriter(File(dir, "events.log")))
             levelsWriter!!.write("unix_ms,rms_dbfs,peak_dbfs\n")
+            indexWriter = BufferedWriter(FileWriter(File(dir, "index.csv")))
+            indexWriter!!.write("file,offset_samples,unix_ms\n")
+            indexWriter!!.flush()
             segNo = 0
             useOpus = true
             sourceName = chooseSource().second
+            gateParams = try {
+                if (GateSettings.enabled(this)) GateSettings.load(this) else null
+            } catch (e: Exception) {
+                null
+            }
             writeSessionJson(dir)
             event("start")
+            gateParams?.let { g ->
+                event(
+                    "gate on mode=${g.mode} thresholdDb=${g.thresholdDb} hysteresisDb=${g.hysteresisDb} " +
+                        "floorPercentile=${g.floorPercentile} floorWindowS=${g.floorWindowS} " +
+                        "minActiveMs=${g.minActiveMs} preRollS=${g.preRollS} postRollS=${g.postRollS} minGapS=${g.minGapS}"
+                )
+            }
 
             var wasPaused = false
             while (!stopRequested) {
@@ -262,6 +286,7 @@ class RecorderService : Service() {
         } finally {
             try { levelsWriter?.close() } catch (e: Exception) {}
             try { eventsWriter?.close() } catch (e: Exception) {}
+            try { indexWriter?.close() } catch (e: Exception) {}
             mainHandler.post { finish() }
         }
     }
@@ -299,34 +324,23 @@ class RecorderService : Service() {
             Thread.sleep(3000)
             return
         }
-        var writer: SegmentWriter? = null
-        var samplesInSeg = 0L
-        val segSamples = SAMPLE_RATE.toLong() * SEGMENT_SECONDS
+        writer = null
+        samplesInSeg = 0
+        nextSample = 0
+        var samplesTotal = 0L
+        val gate = gateParams?.let { SilenceGate(it) }
+        var gateFailLogged = false
         val buf = ByteArray(SAMPLE_RATE / 10 * 2) // 100 ms
         var sumSq = 0.0
         var peak = 0
         var cnt = 0
         try {
             rec.startRecording()
+            micStartMs = System.currentTimeMillis()
             event("mic_on source=$sourceName")
             while (!stopRequested && !pauseRequested) {
-                if (writer == null || samplesInSeg >= segSamples) {
-                    writer?.close()
-                    writer = null
-                    if (dir.usableSpace < MIN_FREE_BYTES) {
-                        event("error low_storage_stop")
-                        lastMessage = "Stopped: low storage"
-                        stopRequested = true
-                        break
-                    }
-                    segNo++
-                    segmentIndex = segNo
-                    val w = openSegment(dir, segNo)
-                    useOpus = w.isOpus
-                    writer = w
-                    samplesInSeg = 0
-                    event("segment_open ${w.file.name}")
-                }
+                // Without the gate a segment is opened before the read, as it always was.
+                if (gate == null && !ensureSegment(dir, samplesTotal)) break
                 val n = rec.read(buf, 0, buf.size)
                 if (n < 0) {
                     event("error read_failed code=$n")
@@ -356,24 +370,95 @@ class RecorderService : Service() {
                     i += 2
                 }
 
-                val w = writer ?: continue
-                try {
-                    w.write(buf, even)
-                    samplesInSeg += even / 2
-                } catch (e: Exception) {
-                    event("error encode ${e.javaClass.simpleName}: ${e.message}")
-                    if (w.isOpus) useOpus = false // fall back to AAC for the next segment
-                    try { w.close() } catch (x: Exception) {}
-                    writer = null
+                if (gate == null) {
+                    val ok = writeBytes(dir, buf, even, samplesTotal)
+                    samplesTotal += even / 2
+                    if (!ok) break
+                } else {
+                    samplesTotal += even / 2
+                    val keep = gate.push(buf, even)
+                    val fail = gate.failure
+                    if (fail != null && !gateFailLogged) {
+                        gateFailLogged = true
+                        event("error gate_failed ${fail.javaClass.simpleName}: ${fail.message}; recording everything from here")
+                    }
+                    if (!writeFrames(dir, keep)) break
                 }
             }
         } finally {
             try { rec.stop() } catch (e: Exception) {}
             rec.release()
+            if (gate != null) {
+                // Pausing or stopping: write what the gate still holds before closing the segment.
+                try {
+                    val rest = try { gate.finish() } catch (e: Exception) { gate.dumpAll() }
+                    writeFrames(dir, rest)
+                } catch (e: Exception) {
+                    event("error gate_flush ${e.javaClass.simpleName}: ${e.message}")
+                }
+            }
             try { writer?.close() } catch (e: Exception) {}
+            writer = null
             event("mic_off")
         }
         if (!stopRequested && !pauseRequested) Thread.sleep(1000)
+    }
+
+    private fun wallMs(sample: Long): Long = micStartMs + sample * 1000 / SAMPLE_RATE
+
+    private fun indexRow(file: String, offset: Long, sample: Long) {
+        try {
+            indexWriter?.write("$file,$offset,${wallMs(sample)}\n")
+            indexWriter?.flush()
+        } catch (e: Exception) {}
+    }
+
+    /** Opens a new segment when there is none or the current one is full. False means: stop (low storage). */
+    private fun ensureSegment(dir: File, startSample: Long): Boolean {
+        if (writer != null && samplesInSeg < SAMPLE_RATE.toLong() * SEGMENT_SECONDS) return true
+        writer?.close()
+        writer = null
+        if (dir.usableSpace < MIN_FREE_BYTES) {
+            event("error low_storage_stop")
+            lastMessage = "Stopped: low storage"
+            stopRequested = true
+            return false
+        }
+        segNo++
+        segmentIndex = segNo
+        val w = openSegment(dir, segNo)
+        useOpus = w.isOpus
+        writer = w
+        samplesInSeg = 0
+        nextSample = startSample
+        event("segment_open ${w.file.name}")
+        indexRow(w.file.name, 0, startSample)
+        return true
+    }
+
+    /** Encodes [len] bytes that start at [startSample] (since mic start). A jump in position starts a new run. */
+    private fun writeBytes(dir: File, pcm: ByteArray, len: Int, startSample: Long): Boolean {
+        if (!ensureSegment(dir, startSample)) return false
+        val w = writer ?: return true
+        if (startSample != nextSample) indexRow(w.file.name, samplesInSeg, startSample)
+        try {
+            w.write(pcm, len)
+            samplesInSeg += len / 2
+            nextSample = startSample + len / 2
+        } catch (e: Exception) {
+            event("error encode ${e.javaClass.simpleName}: ${e.message}")
+            if (w.isOpus) useOpus = false // fall back to AAC for the next segment
+            try { w.close() } catch (x: Exception) {}
+            writer = null
+        }
+        return true
+    }
+
+    private fun writeFrames(dir: File, frames: List<GateFrame>): Boolean {
+        for (f in frames) {
+            if (!writeBytes(dir, f.pcm, f.len, f.index.toLong() * FRAME_SAMPLES)) return false
+        }
+        return true
     }
 
     private fun openSegment(dir: File, no: Int): SegmentWriter {
@@ -411,6 +496,22 @@ class RecorderService : Service() {
         j.put("opus_bitrate", OPUS_BITRATE)
         j.put("aac_fallback_bitrate", AAC_BITRATE)
         j.put("segment_seconds", SEGMENT_SECONDS)
+        val g = gateParams
+        if (g == null) {
+            j.put("gate", JSONObject.NULL)
+        } else {
+            j.put("gate", JSONObject().apply {
+                put("mode", g.mode)
+                put("thresholdDb", g.thresholdDb)
+                put("hysteresisDb", g.hysteresisDb)
+                put("floorPercentile", g.floorPercentile)
+                put("floorWindowS", g.floorWindowS)
+                put("minActiveMs", g.minActiveMs)
+                put("preRollS", g.preRollS)
+                put("postRollS", g.postRollS)
+                put("minGapS", g.minGapS)
+            })
+        }
         File(dir, "session.json").writeText(j.toString(2))
     }
 }

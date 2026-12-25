@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var hint: TextView
     private lateinit var sessions: LinearLayout
     private lateinit var shared: CheckBox
+    private lateinit var gateBox: CheckBox
     private var listed = ""
     private lateinit var btnStart: Button
     private lateinit var btnPause: Button
@@ -83,6 +84,17 @@ class MainActivity : Activity() {
                 refresh()
             }
         }.also { root.addView(it) }
+        gateBox = CheckBox(this).apply {
+            text = "Discard silent stretches (dropped audio cannot be recovered; the level timeline stays complete)"
+            isChecked = GateSettings.enabled(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> GateSettings.setEnabled(this@MainActivity, on) }
+        }.also { root.addView(it) }
+        root.addView(button("Silence settings") {
+            startActivity(Intent(this, GateActivity::class.java))
+        })
+        root.addView(button("Open lab") {
+            startActivity(Intent(this, LabActivity::class.java))
+        })
         root.addView(text(16f, true).apply { this.text = "Recordings (tap to play or export)" })
         sessions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { root.addView(it) }
 
@@ -203,6 +215,7 @@ class MainActivity : Activity() {
             notes.add("Notifications are off: the recording still runs, but you will not see the Pause/Stop notification.")
         }
         shared.isEnabled = idle
+        gateBox.isEnabled = idle
         hint.text = notes.joinToString("\n")
 
         if (tick++ % 5 == 0) listSessions()

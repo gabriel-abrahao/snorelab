@@ -34,6 +34,11 @@ android {
         }
     }
 
+    // Lab assets (ONNX models, WASM) are read as they are; no need to compress or unpack them.
+    androidResources {
+        noCompress += listOf("onnx", "wasm", "ogg", "bin")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -45,4 +50,8 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.webkit:webkit:1.12.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
