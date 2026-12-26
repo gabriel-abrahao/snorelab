@@ -39,6 +39,16 @@ function LazyView({ name, ...props }: { name: RouteName } & ViewProps) {
   return <C.C {...props} />
 }
 
+/** The sleeping face from the logo. Colours follow the top bar. */
+const Face = () => (
+  <svg class="face" viewBox="18 30 84 76" aria-hidden="true">
+    <clipPath id="face-mouth"><ellipse cx="60" cy="76" rx="25" ry="28" /></clipPath>
+    <path d="M22 38Q32 48 42 38M78 38Q88 48 98 38" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" />
+    <ellipse cx="60" cy="76" rx="25" ry="28" fill="currentColor" />
+    <g clip-path="url(#face-mouth)"><rect x="35" y="48" width="50" height="9" fill="var(--teeth)" /><ellipse cx="60" cy="104" rx="20" ry="16" fill="#e0365a" /></g>
+  </svg>
+)
+
 export function App() {
   const route = useRoute()
   const [settings, setSettings] = useState(false)
@@ -55,7 +65,7 @@ export function App() {
   return (
     <div class="shell">
       <header class="topbar">
-        <a class="brand" href="#/library">SnoreLab</a>
+        <a class="brand" href="#/library"><Face /><span>open<b>Snorelab</b></span></a>
         <nav class="nav" aria-label="Main">
           {NAV.map((n) => (
             <a key={n.name} href={hrefFor(n.name, n.night ? (route.name === n.name ? route.id : ln) : undefined)} class={route.name === n.name ? 'active' : ''} aria-current={route.name === n.name ? 'page' : undefined}>

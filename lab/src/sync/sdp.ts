@@ -33,7 +33,7 @@ export function compactSdp(sdp: string, kind: Kind): string {
 /** Strict parse of text from a QR code or the clipboard. Throws a plain-English error for anything unexpected. */
 export function parseCompact(text: string, kind: Kind): Compact {
   const t = String(text).replace(/\s+/g, '')
-  if (!t.startsWith(PREFIX) || t.length > 4000) throw new Error('This is not a SnoreLab pairing code')
+  if (!t.startsWith(PREFIX) || t.length > 4000) throw new Error('This is not an openSnorelab pairing code')
   let o: Record<string, unknown>
   try { o = JSON.parse(new TextDecoder().decode(inflateSync(b64urlDecode(t.slice(PREFIX.length))))) } catch { throw new Error('The pairing code is damaged. Copy it again or rescan.') }
   const bad = (why: string) => new Error('Invalid pairing code: ' + why)

@@ -217,7 +217,7 @@ class RecorderService : Service() {
         )
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_mic)
-            .setContentTitle(if (paused) "SnoreLab: paused" else "SnoreLab: recording")
+            .setContentTitle(if (paused) "openSnorelab: paused" else "openSnorelab: recording")
             .setContentText(if (paused) "Tap Resume to continue" else "Microphone is on")
             .setContentIntent(open)
             .setOngoing(true)

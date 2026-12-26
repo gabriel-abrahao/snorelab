@@ -61,9 +61,14 @@ class NightActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private fun gap() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(8) }
+
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
-        isAllCaps = false
+        textSize = 16f
+        Brand.outline(this)
         setOnClickListener { onClick() }
     }
 
@@ -75,9 +80,9 @@ class NightActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
-        root.addView(TextView(this).apply { textSize = 22f; text = night.name })
-        btnShare = button("Share as zip") { share() }.also { root.addView(it) }
-        btnSave = button("Save zip to\u2026") { pickDestination() }.also { root.addView(it) }
+        root.addView(TextView(this).apply { textSize = 26f; typeface = resources.getFont(R.font.gabarito_heavy); text = night.name })
+        btnShare = button("Share as zip") { share() }.also { root.addView(it, gap()) }
+        btnSave = button("Save zip to\u2026") { pickDestination() }.also { root.addView(it, gap()) }
         status = TextView(this).apply { textSize = 14f }.also { root.addView(it) }
         if (wasGated()) {
             root.addView(TextView(this).apply {
@@ -88,7 +93,7 @@ class NightActivity : Activity() {
         position = TextView(this).apply { textSize = 16f; text = "Tap a segment to play it." }
             .also { root.addView(it) }
         seek = SeekBar(this).also { root.addView(it) }
-        btnPlay = button("Play / pause") { toggle() }.also { it.isEnabled = false; root.addView(it) }
+        btnPlay = button("Play / pause") { toggle() }.also { Brand.primary(it); it.isEnabled = false; root.addView(it, gap()) }
         boost = CheckBox(this).apply {
             text = "Boost volume (+20 dB, also boosts noise)"
             setOnCheckedChangeListener { _, on -> enhancer?.enabled = on }
@@ -106,7 +111,7 @@ class NightActivity : Activity() {
             ?: emptyList()
         for (f in segments) {
             val label = String.format(Locale.US, "%s  (%.1f MB)", f.name, f.length() / (1024.0 * 1024.0))
-            root.addView(button(label) { play(f) })
+            root.addView(button(label) { play(f) }, gap())
         }
 
         val scroll = ScrollView(this).apply { addView(root) }

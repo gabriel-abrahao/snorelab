@@ -151,7 +151,7 @@ describe('bundle files', () => {
     expect(back.metrics).toEqual(JSON.parse(JSON.stringify(m.metrics)))
     const j = JSON.parse(text)
     await expect(importBundle('nope')).rejects.toThrow(/not valid JSON/)
-    await expect(importBundle(JSON.stringify({ ...j, format: 'x' }))).rejects.toThrow(/not a SnoreLab/)
+    await expect(importBundle(JSON.stringify({ ...j, format: 'x' }))).rejects.toThrow(/not an openSnorelab/)
     await expect(importBundle(JSON.stringify({ ...j, weights: j.weights.slice(4) }))).rejects.toThrow(/weights/)
     await expect(importBundle(JSON.stringify({ ...j, thresholds: [2] }))).rejects.toThrow(/thresholds/)
     await expect(importBundle(JSON.stringify({ ...j, bias: j.mean }))).rejects.toThrow(/bias/)

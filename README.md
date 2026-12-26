@@ -1,4 +1,4 @@
-# SnoreLab
+# openSnorelab
 
 Open-source snoring monitor in two parts: an **Android night recorder**, and a **lab** that runs in
 the browser (PC) or inside the Android app, to listen, view spectrograms, tag, train a sound model,

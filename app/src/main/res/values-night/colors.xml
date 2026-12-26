@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#2B1030</color>
+    <color name="on_brand">#FF6B4A</color>
+    <color name="sheet">#1C0A20</color>
+    <color name="ink">#FFF4EA</color>
+    <color name="muted">#CDB3CA</color>
+    <color name="line">#6A4A72</color>
+    <color name="card">#2B1030</color>
+    <color name="primary">#FF6B4A</color>
+    <color name="on_primary">#2B1030</color>
+</resources>

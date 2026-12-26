@@ -1,4 +1,4 @@
-/* SnoreLab service worker. Hand written, no build step.
+/* openSnorelab service worker. Hand written, no build step.
  * The app lives in one cache per version (named after a hash of index.html). The page keeps using the
  * version it loaded with; a newer version is built in the background and switched in only when the user
  * reloads, so cached files of two versions are never mixed. */
@@ -7,7 +7,7 @@ const SCOPE = self.registration.scope
 const url = (p) => new URL(p, SCOPE).href
 const FIXED = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/icon.svg']
 const OPTIONAL = ['models/yamnet_classes.json', 'models/yamnet.onnx']
-const ASSET_RE = /["'`(]((?:\.\.?\/)*(?:[\w-]+\/)*[\w.-]+\.(?:js|mjs|css|wasm|onnx|json|png|svg|webmanifest))["'`)]/g
+const ASSET_RE = /["'`(]((?:\.\.?\/)*(?:[\w-]+\/)*[\w.-]+\.(?:js|mjs|css|woff2|wasm|onnx|json|png|svg|webmanifest))["'`)]/g
 
 async function meta(key, value) {
   const c = await caches.open(META), k = url('meta/' + key)
@@ -103,7 +103,7 @@ self.addEventListener('fetch', (e) => {
     if (req.mode === 'navigate') {
       const shell = cache && (await cache.match(url('index.html')))
       if (shell) return shell
-      try { return await fetch(req) } catch { return new Response('SnoreLab is offline and has not finished installing yet.', { status: 503 }) }
+      try { return await fetch(req) } catch { return new Response('openSnorelab is offline and has not finished installing yet.', { status: 503 }) }
     }
     const hit = cache && (await cache.match(req, { ignoreSearch: true, ignoreVary: true }))
     if (hit) return hit

@@ -1,6 +1,9 @@
-# SnoreLab: project handoff (read this first in a new session)
+# openSnorelab: project handoff (read this first in a new session)
 
 Owner prefers short replies (low on tokens) and a cloud-first workflow: work should continue when the PC is off; the PC is used only when useful (adb, USB, local files). Never put the user's name/email in outside requests.
+
+## Name and look
+Shown as **openSnorelab** (a paid SnoreLab app exists). Package id, repo, web address, `Download/SnoreLab` and storage/cache names keep the old name on purpose: changing them would orphan recordings or break links. Look: coral `#ff6b4a`, plum `#2b1030`, sleeping face logo, Gabarito; while recording, dim red on black with Sometype Mono. Colours live in `lab/src/ui/style.css` and `app/src/main/res/values*/colors.xml`. CI artifact `screens` has pictures of the phone screens.
 
 ## Goal
 Open-source, browser-runnable snoring monitor. Android phone records the night; a Windows desktop "lab" stores/tags/trains. Privacy matters (bedroom audio, possibly other people). Space on the phone is a concern.

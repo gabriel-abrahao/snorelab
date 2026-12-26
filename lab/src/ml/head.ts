@@ -97,8 +97,8 @@ const isPre = (p: unknown): p is Preprocess => !!p && typeof p === 'object' && (
 /** Parses and validates a model file. The result is stored under its content hash. Throws readable errors. */
 export async function importBundle(text: string): Promise<ModelBundle> {
   let j: Record<string, unknown>
-  try { j = JSON.parse(text) } catch { throw new Error('This is not a SnoreLab model file (not valid JSON)') }
-  if (!j || j.format !== FORMAT) throw new Error('This is not a SnoreLab model file')
+  try { j = JSON.parse(text) } catch { throw new Error('This is not an openSnorelab model file (not valid JSON)') }
+  if (!j || j.format !== FORMAT) throw new Error('This is not an openSnorelab model file')
   if (j.version !== 1) throw new Error(`Model file version ${String(j.version)} is not supported`)
   if (j.backbone !== 'yamnet-1') throw new Error(`Unknown backbone "${String(j.backbone)}"`)
   if (j.dim !== DIM) throw new Error('Model file has a different embedding size')

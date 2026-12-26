@@ -29,7 +29,7 @@ describe('compact SDP', () => {
   it('rejects wrong kind, garbage and hostile fields', () => {
     const t = compactSdp(sdp('actpass'), 'offer')
     expect(() => parseCompact(t, 'answer')).toThrow(/first code/)
-    expect(() => parseCompact('hello', 'offer')).toThrow(/not a SnoreLab/)
+    expect(() => parseCompact('hello', 'offer')).toThrow(/not an openSnorelab/)
     expect(() => parseCompact('SL1.@@@', 'offer')).toThrow(/damaged/)
     const enc = (o: unknown) => 'SL1.' + b64urlEncode(deflateSync(new TextEncoder().encode(JSON.stringify(o))))
     const ok = { k: 'o', u: 'AbCd', p: '0123456789abcdefghijkl', f: b64urlEncode(new Uint8Array(32)), c: [['10.0.0.1', 5000]] }

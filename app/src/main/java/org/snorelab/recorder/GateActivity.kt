@@ -34,7 +34,7 @@ class GateActivity : Activity() {
 
     private fun text(size: Float, bold: Boolean = false) = TextView(this).apply {
         textSize = size
-        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        typeface = resources.getFont(if (bold) R.font.gabarito_heavy else R.font.gabarito)
         setPadding(0, dp(6), 0, dp(2))
     }
 
@@ -85,16 +85,20 @@ class GateActivity : Activity() {
         status = text(14f).also { root.addView(it) }
         root.addView(Button(this).apply {
             text = "Save"
+            textSize = 16f
+            Brand.primary(this)
             setOnClickListener { save() }
         })
         root.addView(Button(this).apply {
             text = "Reset to defaults"
+            textSize = 16f
+            Brand.outline(this)
             setOnClickListener {
                 fill(DEFAULT_GATE)
                 GateSettings.save(this@GateActivity, DEFAULT_GATE)
                 status.text = "Defaults restored and saved."
             }
-        })
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         fill(GateSettings.load(this))
         mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
