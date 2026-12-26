@@ -80,21 +80,22 @@ class NightActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
-        root.addView(TextView(this).apply { textSize = 26f; typeface = resources.getFont(R.font.gabarito_heavy); text = night.name })
+        root.addView(TextView(this).apply { setTextColor(getColor(R.color.ink)); textSize = 26f; typeface = resources.getFont(R.font.gabarito_heavy); text = night.name })
         btnShare = button("Share as zip") { share() }.also { root.addView(it, gap()) }
         btnSave = button("Save zip to\u2026") { pickDestination() }.also { root.addView(it, gap()) }
-        status = TextView(this).apply { textSize = 14f }.also { root.addView(it) }
+        status = TextView(this).apply { setTextColor(getColor(R.color.ink)); textSize = 14f }.also { root.addView(it) }
         if (wasGated()) {
-            root.addView(TextView(this).apply {
+            root.addView(TextView(this).apply { setTextColor(getColor(R.color.ink))
                 textSize = 14f
                 text = "Silent stretches were cut from this recording. index.csv lists where each piece of audio belongs in time."
             })
         }
-        position = TextView(this).apply { textSize = 16f; text = "Tap a segment to play it." }
+        position = TextView(this).apply { setTextColor(getColor(R.color.ink)); textSize = 16f; text = "Tap a segment to play it." }
             .also { root.addView(it) }
         seek = SeekBar(this).also { root.addView(it) }
         btnPlay = button("Play / pause") { toggle() }.also { Brand.primary(it); it.isEnabled = false; root.addView(it, gap()) }
         boost = CheckBox(this).apply {
+            setTextColor(getColor(R.color.ink))
             text = "Boost volume (+20 dB, also boosts noise)"
             setOnCheckedChangeListener { _, on -> enhancer?.enabled = on }
         }.also { root.addView(it) }

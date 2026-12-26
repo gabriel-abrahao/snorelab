@@ -34,6 +34,7 @@ class GateActivity : Activity() {
 
     private fun text(size: Float, bold: Boolean = false) = TextView(this).apply {
         textSize = size
+        setTextColor(getColor(R.color.ink))
         typeface = resources.getFont(if (bold) R.font.gabarito_heavy else R.font.gabarito)
         setPadding(0, dp(6), 0, dp(2))
     }

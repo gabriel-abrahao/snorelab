@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var day: View
     private lateinit var night: View
     private lateinit var nightCol: LinearLayout
+    private lateinit var sheet: LinearLayout
     private lateinit var status: TextView
     private lateinit var clock: TextView
     private lateinit var bars: LevelBars
@@ -105,7 +107,9 @@ class MainActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(b.left, b.top, b.right, b.bottom)
+            v.setPadding(b.left, b.top, b.right, 0)
+            sheet.setPadding(dp(20), dp(8), dp(20), dp(24) + b.bottom)
+            nightCol.setPadding(dp(20), dp(16), dp(20), dp(20) + b.bottom)
             insets
         }
         refresh()
@@ -124,9 +128,14 @@ class MainActivity : Activity() {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, box(MATCH_PARENT, dp(200), 28))
         })
-        val sheet = LinearLayout(this).apply {
+        sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(24))
+            val r = dp(32).toFloat()
+            background = GradientDrawable().apply {
+                setColor(getColor(R.color.sheet))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
         }
         btnStart = button("Start recording") { clickStart() }.also { Brand.primary(it); it.textSize = 21f; it.minHeight = dp(66); sheet.addView(it, wide(16)) }
         dayHint = text(15f).also { sheet.addView(it, wide(8)) }
@@ -149,12 +158,12 @@ class MainActivity : Activity() {
             isChecked = GateSettings.enabled(this@MainActivity)
             setOnCheckedChangeListener { _, on -> GateSettings.setEnabled(this@MainActivity, on) }
         }.also { sheet.addView(it, wide(8)) }
-        for (c in listOf(shared, gateBox)) { c.textSize = 16f; c.typeface = font(R.font.gabarito); c.setPadding(dp(8), dp(6), 0, dp(6)) }
+        for (c in listOf(shared, gateBox)) { c.textSize = 16f; c.setTextColor(getColor(R.color.ink)); c.typeface = font(R.font.gabarito); c.setPadding(dp(8), dp(6), 0, dp(6)) }
         sheet.addView(button("Silence settings") {
             startActivity(Intent(this, GateActivity::class.java))
         }.also { Brand.outline(it) }, wide(12))
-        col.addView(sheet)
-        return ScrollView(this).apply { addView(col) }
+        col.addView(sheet, box(MATCH_PARENT, WRAP_CONTENT, 0, 1f))
+        return ScrollView(this).apply { isFillViewport = true; addView(col) }
     }
 
     /** While recording: dim red on black, so the screen does not light up the bedroom. */
