@@ -1,8 +1,9 @@
+import type { ComponentProps } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { readPcm } from '../../core/audio'
 import { store } from '../../core/store'
 import { MAP_NAMES, type FreqScale, type MapName } from '../../dsp/spectrogram'
-import { Player } from '../../dsp/player'
+import { Player, skipTime } from '../../dsp/player'
 import { TileEngine } from '../../dsp/tiles'
 import type { Analysis, Label, ModelBundle } from '../../types'
 import { Dialog, NightPicker, ProgressBar, errText, fmtClock, fmtDate, fmtDur, fmtSpan, toast, trackProgress, useNights, useSettings, useStoreData, clamp } from '../kit'
@@ -20,7 +21,7 @@ const HELP: [string, string][] = [
   ['Shift + class key', 'Tag as "not this" (negative)'], ['Click a band or lane bar', 'Select a label; drag its edges to resize, its body to move'],
   ['Delete / Backspace', 'Delete the selected label (Shift: all your labels in the selection)'], ['Enter', 'Accept the model suggestion (or all in the selection)'], ['\\', 'Reject the suggestion as "not this"'],
   ['Ctrl + Z / Ctrl + Y', 'Undo / redo'], [', and .', 'Previous / next label'], ['n and p', 'Next / previous untagged suggestion'], ['u / [ and ]', 'Next / previous uncertain window'],
-  ['Space', 'Play from the cursor (or the selection); Shift + Space loops the selection'], ['Wheel, + and -, Up/Down', 'Zoom around the pointer'], ['Shift + wheel, Left/Right', 'Pan (Shift: bigger steps)'],
+  ['Space', 'Play or pause; Shift + Space loops the selection'], ['Click while playing', 'Jump to that spot (also on the overview strip)'], ['Wheel, + and -, Up/Down', 'Zoom around the pointer'], ['Shift + wheel, Left/Right', 'Pan (Shift: bigger steps)'],
   ['0, Home, End', 'Whole night, start, end'], ['z', 'Zoom to the selection'], ['Shift + Left/Right', 'Grow the selection from the cursor'], ['Esc', 'Clear the selection'], ['?', 'This help'],
 ]
 
@@ -80,15 +81,37 @@ function Workspace({ nightId, timeMs }: { nightId: string; timeMs?: number }) {
     return () => { off(); player.dispose() }
   }, [player])
   useEffect(() => { player?.update({ ...play, loop }) }, [player, play, loop])
+  const range = (s: Sel | null) => ({ fromMs: s ? Math.min(s.a, s.b) : lo, toMs: s ? Math.max(s.a, s.b) : hi })
+  /** Play or pause. Pausing leaves the cursor at the playhead, so the next press carries on from there. */
   const startPlay = (loopSel = false) => {
     const { sel, cursor, view, night } = R.current
     if (!player || !night) return
-    if (player.playing) return player.stop()
-    const from = sel ? Math.min(sel.a, sel.b) : cursor ?? view.t0, to = sel ? Math.max(sel.a, sel.b) : night.endMs
+    if (player.playing) { const at = player.position(); player.stop(); if (at != null) setCursor(at); return }
+    const r = range(sel), at = cursor ?? (sel ? r.fromMs : view.t0)
     if (loopSel) setLoop(true)
     player.update({ ...play, loop: loopSel || loop })
-    void player.start({ fromMs: from, toMs: to, spans: night.spans })
+    void player.start({ ...r, startMs: at >= r.fromMs && at < r.toMs - 20 ? at : r.fromMs, spans: night.spans })
   }
+  /** While playing, jump to t. Inside the selection the selection keeps playing; outside it, the rest of the night does. Returns true if the selection stays. */
+  const jump = (t: number): boolean => {
+    if (!player?.playing) return false
+    const { sel } = R.current, r = range(sel), inside = !!sel && t >= r.fromMs && t < r.toMs
+    if (sel && !inside) setSel(null)
+    if (!player.seek(t, inside ? r : range(null))) toast('There is no audio after that point.')
+    return inside
+  }
+  const skip = (deltaMs: number) => {
+    const { sel, cursor, view, night } = R.current
+    if (!player || !night) return
+    const r = range(sel), from = (player.playing ? player.position() : cursor) ?? (sel ? r.fromMs : view.t0)
+    const t = clamp(skipTime(night.spans, from, deltaMs), r.fromMs, Math.max(r.fromMs, r.toMs - 100))
+    setCursor(t)
+    if (player.playing) player.seek(t, r)
+    else if (t < view.t0 || t > view.t1) setView(centerOn(view, t, lo, hi))
+  }
+  const toStart = () => { const t = range(R.current.sel).fromMs; setCursor(t); if (player?.playing) player.seek(t, range(R.current.sel)); setView(R.current.sel ? fitRange(R.current.view, t, range(R.current.sel).toMs, lo, hi) : centerOn(R.current.view, t, lo, hi)) }
+  const showPlayhead = () => { const t = (player?.playing ? player.position() : null) ?? R.current.cursor; if (t != null) setView(centerOn(R.current.view, t, lo, hi)) }
+  const zoomSel = () => { const { sel } = R.current; if (sel) { const r = range(sel), m = (r.toMs - r.fromMs) * 0.1; setView({ t0: r.fromMs - m, t1: r.toMs + m }) } }
 
   // scores for the heat strip
   const activeModel: ModelBundle | null = modelsQ.data?.find((m) => m.id === settings?.activeModelId) ?? null
@@ -186,7 +209,7 @@ function Workspace({ nightId, timeMs }: { nightId: string; timeMs?: number }) {
           case '0': setView({ t0: lo, t1: hi }); return true
           case 'Home': setView(centerOn(view, lo, lo, hi)); return true
           case 'End': setView(centerOn(view, hi, lo, hi)); return true
-          case 'z': if (sel) showRange(Math.min(sel.a, sel.b), Math.max(sel.a, sel.b), null); return true
+          case 'z': zoomSel(); return true
           case 'Delete': case 'Backspace': remove(e.shiftKey); return true
           case 'Enter': decideAuto('accept'); return true
           case '\\': decideAuto('reject'); return true
@@ -252,7 +275,8 @@ function Workspace({ nightId, timeMs }: { nightId: string; timeMs?: number }) {
         )}
       </div>
       {!anaQ.data && anaQ.data === undefined && <p class="muted small">No analysis yet. Analyse the night to get model scores and suggestions. You can tag by hand without it.</p>}
-      <Overview night={night} levels={levelsQ.data ?? []} labels={labels.filter((l) => layers[l.source] && !layers.hidden.includes(l.cls))} classes={classes} view={view} onView={setView} lo={lo} hi={hi} playhead={playing ? player?.position() : null} />
+      <LiveOverview night={night} levels={levelsQ.data ?? []} labels={labels.filter((l) => layers[l.source] && !layers.hidden.includes(l.cls))} classes={classes} view={view} onView={setView} lo={lo} hi={hi}
+        onTap={(t) => { if (player?.playing) { setCursor(t); jump(t) } }} playing={playing} getPlayhead={() => player?.position() ?? null} />
       <div class="toolbar">
         <div class="seg" role="group" aria-label="Pointer tool">
           <button class="btn" aria-pressed={tool === 'select'} onClick={() => setTool('select')}>Select</button>
@@ -268,11 +292,19 @@ function Workspace({ nightId, timeMs }: { nightId: string; timeMs?: number }) {
       </div>
       <Workbench night={night} levels={levelsQ.data ?? []} engine={engine} view={view} setView={setView} lo={lo} hi={hi} labels={labels} classes={classes} layers={layers}
         display={display} setDisplay={setDisplay} scores={scores} sel={sel} setSel={setSel} selLabel={selLabel} setSelLabel={setSelLabel} cursor={cursor} setCursor={setCursor}
-        tool={tool} getPlayhead={() => (player?.playing ? player.position() : null)} playing={playing} follow={follow} onEdit={onEdit} />
+        tool={tool} getPlayhead={() => (player?.playing ? player.position() : null)} playing={playing} follow={follow} onEdit={onEdit} onTap={jump} />
       <div class="card stack">
         <div class="row">
-          <button class="btn primary" onClick={() => startPlay(false)}>{playing ? 'Stop' : sel ? 'Play selection' : 'Play from cursor'}</button>
+          <button class="btn" onClick={toStart} aria-label={sel ? 'Back to the start of the selection' : 'Back to the start of the night'} title="Back to start">|&lt;</button>
+          <button class="btn" onClick={() => skip(-10000)} aria-label="Back 10 seconds">-10 s</button>
+          <button class="btn primary playbtn" onClick={() => startPlay(false)}>{playing ? 'Pause' : sel ? 'Play selection' : 'Play'}</button>
+          <button class="btn" onClick={() => skip(10000)} aria-label="Forward 10 seconds">+10 s</button>
+          <PlayClock playing={playing} at={() => (playing ? player?.position() : null) ?? cursor ?? (sel ? Math.min(sel.a, sel.b) : view.t0)} onClick={showPlayhead} />
+        </div>
+        <div class="row">
           <button class="btn" aria-pressed={loop} onClick={() => setLoop(!loop)}>Loop</button>
+          <button class="btn" onClick={zoomSel} disabled={!sel}>Zoom to selection</button>
+          <button class="btn" onClick={() => setSel(null)} disabled={!sel}>Clear selection</button>
           <label class="field">Speed<select value={play.rate} onChange={(e) => setPlay({ ...play, rate: +e.currentTarget.value })}>{[0.5, 0.75, 1, 1.5, 2, 3, 4].map((r) => <option value={r}>{r}x</option>)}</select></label>
           <label class="field">Boost<select value={play.boostDb} onChange={(e) => setPlay({ ...play, boostDb: +e.currentTarget.value })}>{[0, 6, 12, 18, 24, 30].map((r) => <option value={r}>{r ? '+' + r + ' dB' : 'off'}</option>)}</select></label>
           <label class="field">High-pass<select value={play.highpassHz} onChange={(e) => setPlay({ ...play, highpassHz: +e.currentTarget.value })}>{[0, 60, 100, 200, 400, 800].map((r) => <option value={r}>{r ? r + ' Hz' : 'off'}</option>)}</select></label>
@@ -303,11 +335,25 @@ function Workspace({ nightId, timeMs }: { nightId: string; timeMs?: number }) {
       {help && (
         <Dialog title="Keyboard and touch" onClose={() => setHelp(false)} wide>
           <div class="help-grid">{HELP.map(([k, d]) => <><kbd>{k}</kbd><span>{d}</span></>)}</div>
-          <p class="muted small">On touch screens, switch between Pan and Select. Two fingers always pinch to zoom and pan.</p>
+          <p class="muted small">On touch screens, switch between Pan and Select. Two fingers always pinch to zoom and pan. While audio plays, tap anywhere to jump there. If you pan away from the playhead the view stays put; tap the clock to go back to it.</p>
         </Dialog>
       )}
     </div>
   )
+}
+
+/** Re-renders its caller four times a second while playing. */
+function useTick(on: boolean) {
+  const [, tick] = useState(0)
+  useEffect(() => { if (!on) return; const id = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(id) }, [on])
+}
+function LiveOverview({ playing, getPlayhead, ...p }: ComponentProps<typeof Overview> & { playing: boolean; getPlayhead(): number | null }) {
+  useTick(playing)
+  return <Overview {...p} playhead={playing ? getPlayhead() : null} />
+}
+function PlayClock({ playing, at, onClick }: { playing: boolean; at(): number; onClick(): void }) {
+  useTick(playing)
+  return <button class="btn mono" onClick={onClick} title="Show this moment in the spectrogram" aria-label="Show the playback position">{fmtClock(at())}</button>
 }
 
 function Controls(p: { display: DisplaySettings; setDisplay(d: Partial<DisplaySettings>): void; layers: Layers; setLayers(l: Layers): void; classes: { id: string; name: string; color: string }[]; hasScores: boolean }) {

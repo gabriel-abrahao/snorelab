@@ -5,7 +5,7 @@ import { fmtClock } from '../kit'
 import { centerOn, clamp, clampView, tToX, xToT, zoomAt, MIN_SPAN, type View } from './viewport'
 import { classOf } from './model'
 
-interface Props { night: Night; levels: LevelRow[]; labels: Label[]; classes: LabelClass[]; view: View; onView(v: View): void; lo: number; hi: number; playhead?: number | null; height?: number }
+interface Props { night: Night; levels: LevelRow[]; labels: Label[]; classes: LabelClass[]; view: View; onView(v: View): void; onTap?(t: number): void; lo: number; hi: number; playhead?: number | null; height?: number }
 const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim() || '#888'
 
 /** Gaps in the audio: before the first span, between spans and after the last. */
@@ -20,10 +20,10 @@ export function audioGaps(night: Night): [number, number][] {
   return out
 }
 
-export function Overview({ night, levels, labels, classes, view, onView, lo, hi, playhead, height = 72 }: Props) {
+export function Overview({ night, levels, labels, classes, view, onView, onTap, lo, hi, playhead, height = 72 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [w, setW] = useState(600)
-  const drag = useRef<{ mode: 'move' | 'l' | 'r'; dx: number } | null>(null)
+  const drag = useRef<{ mode: 'move' | 'l' | 'r'; dx: number; tap?: boolean; x?: number } | null>(null)
   const viewRef = useRef(view); viewRef.current = view
   useEffect(() => {
     const el = ref.current!
@@ -100,10 +100,17 @@ export function Overview({ night, levels, labels, classes, view, onView, lo, hi,
     else if (Math.abs(x - x1) < edge && x1 - x0 > 2 * edge) drag.current = { mode: 'r', dx: 0 }
     else if (x > x0 && x < x1) drag.current = { mode: 'move', dx: x - x0 }
     else { drag.current = { mode: 'move', dx: (x1 - x0) / 2 }; onView(centerOn(v, xToT(x, full, w), lo, hi)) }
+    drag.current.tap = true; drag.current.x = x
+  }
+  const onUp = (e: PointerEvent) => {
+    const d = drag.current; drag.current = null
+    if (d?.tap) onTap?.(clamp(xToT(pos(e), full, w), lo, hi))
   }
   const onMove = (e: PointerEvent) => {
     const d = drag.current; if (!d) return
     const x = pos(e), v = viewRef.current
+    if (d.tap && Math.abs(x - d.x!) < (e.pointerType === 'touch' ? 10 : 4)) return
+    d.tap = false
     if (d.mode === 'move') { const t0 = xToT(x - d.dx, full, w); onView(clampView({ t0, t1: t0 + (v.t1 - v.t0) }, lo, hi)) }
     else if (d.mode === 'l') onView(clampView({ t0: Math.min(xToT(x, full, w), v.t1 - MIN_SPAN), t1: v.t1 }, lo, hi))
     else onView(clampView({ t0: v.t0, t1: Math.max(xToT(x, full, w), v.t0 + MIN_SPAN) }, lo, hi))
@@ -115,5 +122,5 @@ export function Overview({ night, levels, labels, classes, view, onView, lo, hi,
     return () => el.removeEventListener('wheel', wheel)
   })
   return <canvas ref={ref} class="strip lvlcanvas" style={{ height: height + 'px', width: '100%', display: 'block', touchAction: 'none', cursor: 'ew-resize' }}
-    role="img" aria-label="Night overview. Drag the highlighted area to move the view." onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} />
+    role="img" aria-label="Night overview. Drag the highlighted area to move the view." onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />
 }

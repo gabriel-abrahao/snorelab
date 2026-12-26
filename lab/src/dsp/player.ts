@@ -29,9 +29,21 @@ export function chunkSegments(segs: Range[], chunkMs: number): Range[] {
   return out
 }
 
+/** Moves `deltaMs` of recorded audio away from `from`, so gaps in the recording are stepped over. */
+export function skipTime(spans: AudioSpan[], from: number, deltaMs: number): number {
+  const segs = planSegments(spans, -Infinity, Infinity)
+  if (!segs.length) return from
+  let at = deltaMs
+  for (const [a, b] of segs) at += Math.min(Math.max(from - a, 0), b - a)
+  at = Math.max(0, at)
+  for (const [a, b] of segs) { if (at < b - a) return a + at; at -= b - a }
+  return segs[segs.length - 1][1]
+}
+
 export interface PlaySettings { rate: number; boostDb: number; highpassHz: number; loop: boolean }
 export const DEFAULT_PLAY: PlaySettings = { rate: 1, boostDb: 0, highpassHz: 0, loop: false }
-export interface PlayRequest { fromMs: number; toMs: number; only?: Range[]; spans: AudioSpan[] }
+/** Plays fromMs to toMs. startMs begins inside that range; a loop still repeats all of it. */
+export interface PlayRequest { fromMs: number; toMs: number; startMs?: number; only?: Range[]; spans: AudioSpan[] }
 type Read = (startMs: number, endMs: number) => Promise<Float32Array>
 interface Chunk { ctx0: number; ctx1: number; wall0: number; wall1: number }
 
@@ -99,22 +111,33 @@ export class Player {
     const rateChanged = p.rate !== undefined && p.rate !== this.settings.rate
     this.settings = { ...this.settings, ...p }
     this.apply()
-    if (rateChanged && this.playing && this.req) { const at = this.position() ?? this.req.fromMs; this.start({ ...this.req, fromMs: at }) }
+    if (rateChanged && this.playing && this.req) { const at = this.position() ?? this.req.fromMs; void this.start({ ...this.req, startMs: at }) }
+  }
+
+  /** Jumps while playing, optionally to a new range. Returns false, and keeps playing, when there is no audio from there on. */
+  seek(startMs: number, range: Partial<PlayRequest> = {}): boolean {
+    if (!this.playing || !this.req) return false
+    const req = { ...this.req, ...range, startMs }
+    if (!planSegments(req.spans, startMs, req.toMs, req.only).length) return false
+    void this.start(req)
+    return true
   }
 
   async start(req: PlayRequest): Promise<void> {
     this.halt()
     this.req = req
     this.all = chunkSegments(planSegments(req.spans, req.fromMs, req.toMs, req.only), 8000)
-    if (!this.all.length) { this.error = 'There is no audio in that range.'; this.emit(); return }
+    const queue = chunkSegments(planSegments(req.spans, Math.max(req.fromMs, req.startMs ?? req.fromMs), req.toMs, req.only), 8000)
+    if (!queue.length) { this.playing = false; this.error = 'There is no audio in that range.'; this.emit(); return }
     this.error = null
     const ctx = this.ensure()
+    const gen = this.gen
     if (ctx.state === 'suspended') await ctx.resume()
-    this.queue = [...this.all]
+    if (gen !== this.gen) return // stopped or restarted while the audio device woke up
+    this.queue = queue
     this.nextAt = ctx.currentTime + 0.08
     this.playing = true
-    this.last = this.all[0][0]
-    const gen = ++this.gen
+    this.last = queue[0][0]
     this.timer = setInterval(() => void this.pump(gen), 200)
     void this.pump(gen)
     this.emit()

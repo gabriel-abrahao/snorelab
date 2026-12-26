@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunkSegments, planSegments } from '../src/dsp/player'
+import { chunkSegments, planSegments, skipTime } from '../src/dsp/player'
 
 const sp = (startMs: number, sec: number) => ({ file: 'a', offsetSamples: 0, samples: sec * 16000, startMs })
 describe('player plan', () => {
@@ -16,5 +16,13 @@ describe('player plan', () => {
   })
   it('chunks', () => {
     expect(chunkSegments([[0, 20000]], 8000)).toEqual([[0, 8000], [8000, 16000], [16000, 20000]])
+  })
+  it('skips over gaps in both directions and stops at the ends', () => {
+    expect(skipTime(spans, 2000, 5000)).toBe(7000)
+    expect(skipTime(spans, 8000, 10000)).toBe(28000)
+    expect(skipTime(spans, 22000, -10000)).toBe(2000)
+    expect(skipTime(spans, 15000, -1000)).toBe(9000)
+    expect(skipTime(spans, 1000, -10000)).toBe(0)
+    expect(skipTime(spans, 34000, 10000)).toBe(35000)
   })
 })

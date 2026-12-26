@@ -3,7 +3,7 @@ import { readPcm } from '../../core/audio'
 import { autoRange, fracOfFreq, freqAt, paint, qToDb, tileSpec, tilesFor, type SpecParams } from '../../dsp/spectrogram'
 import { keyString, type Tile, type TileEngine, type TileKey } from '../../dsp/tiles'
 import type { Label, LabelClass, LevelRow, Night } from '../../types'
-import { fmtClock } from '../kit'
+import { fmtClock, toast } from '../kit'
 import { audioGaps } from './Overview'
 import { classOf, sourceName, visible, type DisplaySettings, type Layers, type Scores, type Sel, type Tool } from './model'
 import { dragLabel } from './labelops'
@@ -23,6 +23,8 @@ export interface WbProps {
   cursor: number | null; setCursor(t: number | null): void
   tool: Tool; getPlayhead(): number | null; playing: boolean; follow: boolean
   onEdit(before: Label, after: Label): void
+  /** A tap or click at a time. Return true to keep the current selection. */
+  onTap?(t: number): boolean
   /** Wall-clock ranges drawn as shaded (for example audio the silence gate would drop). */
   shade?: [number, number][]
   noLanes?: boolean
@@ -73,7 +75,7 @@ function shape(g: CanvasRenderingContext2D, x: number, w: number, y: number, h: 
 }
 
 type G =
-  | { k: 'pan'; x0: number; v0: View }
+  | { k: 'pan'; x0: number; v0: View; far: boolean }
   | { k: 'sel'; anchor: number; x0: number; moved: boolean }
   | { k: 'label'; mode: 'start' | 'end' | 'move'; orig: Label; prev: Label; t0: number; x0: number; moved: boolean }
   | { k: 'pinch'; d0: number; v0: View; anchor: number }
@@ -329,12 +331,17 @@ export function Workbench(p: WbProps) {
   useEffect(() => { drawOverlay() }, [W, totalH, p.view, p.labels, p.layers, p.sel, p.selLabel, p.cursor, p.classes, tick, p.display.height, p.shade])
   useEffect(() => {
     if (!p.playing) return
-    let id = 0
+    let id = 0, attached = true, seen = P.current.view
     const loop = () => {
       const q = P.current, ph = q.getPlayhead()
-      if (q.follow && ph != null && !gest.current) {
+      // Follow turns the page when the playhead runs out of view, but not after the user moved the view away from it.
+      if (ph != null) {
+        const inView = ph >= q.view.t0 && ph <= q.view.t1
+        if (inView) attached = true
+        else if (q.view.t0 !== seen.t0 || q.view.t1 !== seen.t1) attached = false
+        seen = q.view
         const span = q.view.t1 - q.view.t0
-        if (ph > q.view.t1 - span * 0.08 || ph < q.view.t0) q.setView(clampView({ t0: ph - span * 0.2, t1: ph + span * 0.8 }, q.lo, q.hi))
+        if (q.follow && attached && !inView && !gest.current) q.setView(clampView({ t0: ph - span * 0.2, t1: ph + span * 0.8 }, q.lo, q.hi))
       }
       drawOverlay(); id = requestAnimationFrame(loop)
     }
@@ -365,6 +372,7 @@ export function Workbench(p: WbProps) {
   const onDown = (e: PointerEvent) => {
     const q = P.current, { x, y } = posOf(e), el = overRef.current!
     el.setPointerCapture(e.pointerId)
+    if (e.isPrimary) { pts.current.clear(); gest.current = null } // a lost pointerup must not turn the next drag into a pinch
     pts.current.set(e.pointerId, { x, y })
     if (pts.current.size === 2) {
       const [a, b] = [...pts.current.values()]
@@ -390,7 +398,7 @@ export function Workbench(p: WbProps) {
       gest.current = { k: 'label', mode: edgeOf(hit, x, touch), orig: hit, prev: hit, t0: t, x0: x, moved: false }
       return
     }
-    if (panning) { gest.current = { k: 'pan', x0: x, v0: { ...q.view } }; return }
+    if (panning) { gest.current = { k: 'pan', x0: x, v0: { ...q.view }, far: false }; return }
     if (e.shiftKey && q.sel) { gest.current = { k: 'sel', anchor: Math.min(q.sel.a, q.sel.b) < t ? Math.min(q.sel.a, q.sel.b) : Math.max(q.sel.a, q.sel.b), x0: x, moved: true }; q.setSel({ a: gest.current.anchor, b: t }); return }
     gest.current = { k: 'sel', anchor: t, x0: x, moved: false }
   }
@@ -405,14 +413,17 @@ export function Workbench(p: WbProps) {
       q.setView(clampView({ t0: g.anchor - (cx / plotW) * span, t1: g.anchor + (1 - cx / plotW) * span }, q.lo, q.hi))
       return
     }
+    const slop = e.pointerType === 'touch' ? 10 : 4
     if (g?.k === 'pan') {
+      if (Math.abs(x - g.x0) > slop) g.far = true
+      if (!g.far) return
       const dt = ((g.x0 - x) / plotW) * (g.v0.t1 - g.v0.t0)
       q.setView(clampView({ t0: g.v0.t0 + dt, t1: g.v0.t1 + dt }, q.lo, q.hi))
     } else if (g?.k === 'sel') {
-      if (!g.moved && Math.abs(x - g.x0) > 4) g.moved = true
+      if (!g.moved && Math.abs(x - g.x0) > slop) g.moved = true
       if (g.moved) { q.setSel({ a: g.anchor, b: clamp(tAt(x), q.lo, q.hi) }); q.setSelLabel(null) }
     } else if (g?.k === 'label') {
-      if (!g.moved && Math.abs(x - g.x0) > 4) g.moved = true
+      if (!g.moved && Math.abs(x - g.x0) > slop) g.moved = true
       if (g.moved) { g.prev = dragLabel(g.orig, g.mode, tAt(x) - g.t0, q.lo, q.hi); drawOverlay() }
     }
     // hover readout and cursor shape
@@ -450,7 +461,7 @@ export function Workbench(p: WbProps) {
   }
 
   const onUp = (e: PointerEvent) => {
-    const q = P.current, g = gest.current
+    const q = P.current, g = gest.current, cancelled = e.type === 'pointercancel'
     pts.current.delete(e.pointerId)
     if (g?.k === 'pinch') { if (pts.current.size < 2) gest.current = null; return }
     gest.current = null
@@ -458,15 +469,21 @@ export function Workbench(p: WbProps) {
     const { x, y } = posOf(e)
     if (g.k === 'sel' && !g.moved) {
       const t = clamp(tAt(x), q.lo, q.hi), hit = labelAtT(t, y)
+      if (cancelled) return
       q.setCursor(t)
-      if (hit) { q.setSelLabel(hit.id); q.setSel(null) } else { q.setSel(null); q.setSelLabel(null) }
+      const keep = q.onTap?.(t) ?? false
+      if (!keep) q.setSel(null)
+      q.setSelLabel(hit && !keep ? hit.id : null)
     } else if (g.k === 'sel' && q.sel && Math.abs(q.sel.b - q.sel.a) < 20) { q.setSel(null) }
     else if (g.k === 'sel') q.setCursor(Math.min(q.sel?.a ?? 0, q.sel?.b ?? 0) || null)
     if (g.k === 'label') {
       if (g.moved && (g.prev.startMs !== g.orig.startMs || g.prev.endMs !== g.orig.endMs)) q.onEdit(g.orig, g.prev)
-      else q.setCursor(clamp(tAt(x), q.lo, q.hi))
+      else if (!g.moved && !cancelled) { const t = clamp(tAt(x), q.lo, q.hi); q.setCursor(t); q.onTap?.(t) }
     }
-    if (g.k === 'pan' && Math.abs(x - g.x0) < 4) q.setCursor(clamp(tAt(x), q.lo, q.hi))
+    if (g.k === 'pan' && !cancelled) {
+      if (!g.far) { const t = clamp(tAt(x), q.lo, q.hi); q.setCursor(t); q.onTap?.(t) }
+      else if (g.v0.t1 - g.v0.t0 >= q.hi - q.lo - 1) toast('The whole night is already in view. Zoom in to pan.')
+    }
     drawOverlay()
   }
 
