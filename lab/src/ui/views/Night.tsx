@@ -290,17 +290,17 @@ function Workspace({ nightId, timeMs }: { nightId: string; timeMs?: number }) {
         <button class="btn" disabled={!hist.canRedo} onClick={redo}>Redo</button>
         <button class="btn" aria-label="Keyboard help" onClick={() => setHelp(true)}>?</button>
       </div>
+      <div class="transport" role="group" aria-label="Playback">
+        <button class="btn" onClick={toStart} aria-label={sel ? 'Back to the start of the selection' : 'Back to the start of the night'} title="Back to start">|&lt;</button>
+        <button class="btn" onClick={() => skip(-10000)} aria-label="Back 10 seconds">-10 s</button>
+        <button class="btn primary playbtn" title={sel ? 'Play the selection' : 'Play from the cursor'} onClick={() => startPlay(false)}>{playing ? 'Pause' : 'Play'}</button>
+        <button class="btn" onClick={() => skip(10000)} aria-label="Forward 10 seconds">+10 s</button>
+        <PlayClock playing={playing} at={() => (playing ? player?.position() : null) ?? cursor ?? (sel ? Math.min(sel.a, sel.b) : view.t0)} onClick={showPlayhead} />
+      </div>
       <Workbench night={night} levels={levelsQ.data ?? []} engine={engine} view={view} setView={setView} lo={lo} hi={hi} labels={labels} classes={classes} layers={layers}
         display={display} setDisplay={setDisplay} scores={scores} sel={sel} setSel={setSel} selLabel={selLabel} setSelLabel={setSelLabel} cursor={cursor} setCursor={setCursor}
         tool={tool} getPlayhead={() => (player?.playing ? player.position() : null)} playing={playing} follow={follow} onEdit={onEdit} onTap={jump} />
       <div class="card stack">
-        <div class="row">
-          <button class="btn" onClick={toStart} aria-label={sel ? 'Back to the start of the selection' : 'Back to the start of the night'} title="Back to start">|&lt;</button>
-          <button class="btn" onClick={() => skip(-10000)} aria-label="Back 10 seconds">-10 s</button>
-          <button class="btn primary playbtn" onClick={() => startPlay(false)}>{playing ? 'Pause' : sel ? 'Play selection' : 'Play'}</button>
-          <button class="btn" onClick={() => skip(10000)} aria-label="Forward 10 seconds">+10 s</button>
-          <PlayClock playing={playing} at={() => (playing ? player?.position() : null) ?? cursor ?? (sel ? Math.min(sel.a, sel.b) : view.t0)} onClick={showPlayhead} />
-        </div>
         <div class="row">
           <button class="btn" aria-pressed={loop} onClick={() => setLoop(!loop)}>Loop</button>
           <button class="btn" onClick={zoomSel} disabled={!sel}>Zoom to selection</button>

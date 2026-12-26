@@ -93,7 +93,9 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: var(--ta
 .wb .strip { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
 .wb .readout { min-height: 1.4em; font-variant-numeric: tabular-nums; }
 .wb .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.playbtn { min-width: 8.5rem; }
+.transport { display: flex; gap: 6px; }
+.transport .btn { padding: 0 8px; white-space: nowrap; }
+.transport .playbtn { flex: 1 1 5rem; max-width: 12rem; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg .btn { border: 0; border-radius: 0; min-width: 0; }
 .seg .btn + .btn { border-left: 1px solid var(--line); }
